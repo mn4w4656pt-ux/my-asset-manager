@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>내 자산관리</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--good:#047857;--bad:#b91c1c;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+button,input,select,textarea{font:inherit}.app{max-width:900px;margin:auto;padding:14px 16px 105px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top h1{font-size:24px;margin:0}.muted{color:var(--muted);font-size:13px}
+.month{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px;margin-bottom:12px}
+button{border:1px solid var(--line);background:#fff;border-radius:11px;padding:9px 12px;font-weight:700;cursor:pointer}.primary{background:#111827;color:#fff;border-color:#111827}.danger{color:var(--bad)}.small{padding:6px 9px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:650px){.grid,.grid3{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:19px;padding:16px;margin-bottom:12px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.big{font-size:28px;font-weight:800}.money{font-weight:800;font-variant-numeric:tabular-nums}.progress{height:9px;background:#eee;border-radius:99px;overflow:hidden;margin-top:9px}.progress span{height:100%;display:block;background:#111827}
+.kpi{font-size:12px;color:var(--muted)}.kpi strong{display:block;font-size:20px;color:var(--text);margin-top:5px}
+.list{display:flex;flex-direction:column;gap:8px}.item{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}.badge{font-size:11px;background:#f3f4f6;padding:4px 7px;border-radius:99px}
+.input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.full{grid-column:1/-1}@media(max-width:650px){.form{grid-template-columns:1fr}.full{grid-column:auto}}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+.tabin{max-width:900px;margin:auto;display:grid;grid-template-columns:repeat(6,1fr)}.tabbtn{border:0;background:transparent;color:var(--muted);font-size:10px;padding:9px 2px}.tabbtn b{font-size:18px;display:block}.tabbtn.on{color:var(--text)}
+.tab{display:none}.tab.on{display:block}.modal{display:none;position:fixed;z-index:99;inset:0;background:#0006;padding:18px}.modal.on{display:flex;align-items:flex-end;justify-content:center}.sheet{width:min(640px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:22px;padding:18px}
+.notice{background:#fffbeb;border:1px solid #fde68a;border-radius:13px;padding:11px;font-size:13px;line-height:1.5}.positive{color:var(--good)}.negative{color:var(--bad)}
+canvas{width:100%;height:220px}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{border-radius:99px;font-size:12px}.empty{text-align:center;color:var(--muted);border:1px dashed var(--line);padding:16px;border-radius:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><div><div class="muted">개인용 · 기기 내 자동 저장</div><h1>내 자산관리</h1></div><button onclick="showTab('settings')">⚙</button></div>
+  <div class="month"><button onclick="shiftMonth(-1)">‹</button><strong id="monthLabel"></strong><div><button onclick="goNow()">이번 달</button> <button onclick="shiftMonth(1)">›</button></div></div>
+
+  <section id="home" class="tab on">
+    <div class="grid">
+      <div class="card">
+        <div class="row"><span class="muted">이달 총수입</span><button class="small primary" onclick="openSalary()">월급 입력</button></div>
+        <div class="big" id="incomeKpi">₩0</div><div class="muted" id="salaryState"></div>
+        <div class="row" style="margin-top:12px"><span class="muted">자산형성 계획</span><b id="planKpi"></b></div><div class="progress"><span id="planBar"></span></div>
+      </div>
+      <div class="card">
+        <div class="muted">생활비 사용</div><div class="big" id="spentKpi">₩0</div>
+        <div class="row"><span class="muted" id="remainText"></span><b id="spentPct"></b></div><div class="progress"><span id="spentBar"></span></div>
+      </div>
+    </div>
+    <div class="grid3"><div class="card kpi">총자산<strong id="assetKpi"></strong></div><div class="card kpi">계획 실행률<strong id="doneKpi"></strong></div><div class="card kpi">오늘 참고 생활비<strong id="dailyKpi"></strong></div></div>
+    <div id="incomeWarning"></div>
+    <div class="card"><div class="row"><h3>CMA 비상금</h3><button class="small" onclick="openAsset('CMA')">수정</button></div><div class="row"><div class="big" id="cmaNow"></div><span class="muted" id="cmaGoal"></span></div><div class="progress"><span id="cmaBar"></span></div><div class="muted" id="cmaHint" style="margin-top:8px"></div></div>
+    <div class="card"><div class="row"><h3>월급날 체크리스트</h3><button class="small" onclick="resetChecks()">초기화</button></div><div id="checks" class="list"></div></div>
+  </section>
+
+  <section id="budget" class="tab">
+    <div class="row"><h2>생활비 가계부</h2><button onclick="openMonth()">이번 달 설정</button></div>
+    <div class="grid"><div class="card kpi">생활비 예산<strong id="budgetKpi"></strong></div><div class="card kpi">남은 생활비<strong id="budgetRemain"></strong></div></div>
+    <div class="card"><div class="row"><h3>빠른 지출 입력</h3><button class="primary" onclick="openExpense()">+ 지출</button></div><div class="chips" id="chips"></div></div>
+    <div class="card"><div class="row"><h3>카테고리별 사용</h3><button class="small" onclick="openCats()">예산 수정</button></div><div id="catList" class="list"></div></div>
+    <div class="card"><h3>지출 내역</h3><div id="expenseList" class="list"></div></div>
+  </section>
+
+  <section id="plan" class="tab">
+    <div class="row"><h2>투자·저축 계획</h2><button class="primary" onclick="openPlan()">+ 항목</button></div>
+    <div class="card"><div class="muted">이달 계획 합계</div><div class="big" id="planTotal"></div><div class="muted">각 월의 계획은 따로 저장돼서 과거 기록이 유지돼요.</div></div>
+    <div id="planWarn"></div><div id="planList" class="list"></div>
+  </section>
+
+  <section id="assets" class="tab">
+    <div class="row"><h2>자산 현황</h2><button class="primary" onclick="openAsset()">+ 자산</button></div>
+    <div class="grid"><div class="card kpi">총자산<strong id="assetTotal"></strong></div><div class="card kpi">투자 평가손익<strong id="profitKpi"></strong></div></div>
+    <div class="card"><div class="row"><h3>투자 보유내역</h3><button class="small" onclick="openHolding()">+ 보유자산</button></div><div id="holdingList" class="list"></div></div>
+    <div class="card"><h3>현금·계좌 잔액</h3><div id="assetList" class="list"></div></div>
+  </section>
+
+  <section id="income" class="tab">
+    <div class="row"><h2>수입 관리</h2><button class="primary" onclick="openExtraIncome()">+ 추가수입</button></div>
+    <div class="card"><div class="muted">이달 총수입</div><div class="big" id="incomeTotal"></div><div class="muted">월급은 매달 실제 입금액을 직접 입력해요.</div></div>
+    <div id="incomeList" class="list"></div>
+  </section>
+
+  <section id="review" class="tab">
+    <h2>월간 결산</h2>
+    <div class="grid3"><div class="card kpi">예산<strong id="revBudget"></strong></div><div class="card kpi">사용<strong id="revSpent"></strong></div><div class="card kpi">잔액<strong id="revRemain"></strong></div></div>
+    <div class="card"><h3>남은 돈 배분</h3><div class="form"><div><label>다음 달 이월</label><input id="carry" class="input" type="number" oninput="saveAlloc()"></div><div><label>CMA 추가</label><input id="toCma" class="input" type="number" oninput="saveAlloc()"></div><div><label>추가 투자</label><input id="toInvest" class="input" type="number" oninput="saveAlloc()"></div><div><label>기타</label><input id="toOther" class="input" type="number" oninput="saveAlloc()"></div><div class="full"><label>메모</label><textarea id="note" class="input" rows="3" oninput="saveNote()"></textarea></div></div><div class="muted" id="allocHint" style="margin-top:8px"></div></div>
+    <div class="card"><h3>지출 분포</h3><canvas id="chart" width="700" height="250"></canvas></div>
+  </section>
+
+  <section id="settings" class="tab">
+    <h2>설정 · 백업</h2>
+    <div class="card"><h3>기본 설정</h3><div class="form"><div><label>월급 참고 금액</label><input id="refSalary" class="input" type="number"></div><div><label>새 달 생활비 기본값</label><input id="defBudget" class="input" type="number"></div><div><label>CMA 목표</label><input id="defCma" class="input" type="number"></div><div class="full"><button class="primary" onclick="saveSettings()">저장</button></div></div><p class="muted">월급 참고 금액은 자동 입력되지 않아요. 새 달마다 실제 월급을 직접 입력합니다.</p></div>
+    <div class="card"><h3>백업</h3><button onclick="exportData()">백업 저장</button> <label style="display:inline-block"><span style="display:inline-block;border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-weight:700">백업 불러오기</span><input type="file" accept=".json,application/json" style="display:none" onchange="importData(event)"></label></div>
+    <div class="card"><h3>아이폰</h3><p class="muted">정적 웹호스팅에 올린 뒤 Safari → 공유 → 홈 화면에 추가를 사용하면 앱처럼 실행할 수 있어요.</p></div>
+    <div class="card"><button class="danger" onclick="resetAll()">모든 데이터 삭제</button></div>
+  </section>
+</div>
+
+<nav class="tabs"><div class="tabin">
+<button class="tabbtn on" data-tab="home" onclick="showTab('home',this)"><b>⌂</b>홈</button>
+<button class="tabbtn" data-tab="budget" onclick="showTab('budget',this)"><b>₩</b>가계부</button>
+<button class="tabbtn" data-tab="plan" onclick="showTab('plan',this)"><b>↗</b>계획</button>
+<button class="tabbtn" data-tab="assets" onclick="showTab('assets',this)"><b>◫</b>자산</button>
+<button class="tabbtn" data-tab="income" onclick="showTab('income',this)"><b>＋</b>수입</button>
+<button class="tabbtn" data-tab="review" onclick="showTab('review',this)"><b>✓</b>결산</button>
+</div></nav>
+
+<div id="salaryModal" class="modal" onclick="bgClose(event,'salaryModal')"><div class="sheet"><div class="row"><h2>월급 입력</h2><button onclick="closeM('salaryModal')">닫기</button></div><label>실제 입금된 월급</label><input id="salaryInput" class="input" type="number" min="0" placeholder="예: 3475000"><p class="muted" id="salaryRef"></p><button class="primary" style="width:100%" onclick="saveSalary()">저장</button></div></div>
+
+<div id="expenseModal" class="modal" onclick="bgClose(event,'expenseModal')"><div class="sheet"><div class="row"><h2>지출 입력</h2><button onclick="closeM('expenseModal')">닫기</button></div><div class="form"><div><label>금액</label><input id="exAmount" class="input" type="number"></div><div><label>카테고리</label><select id="exCat" class="input"></select></div><div><label>결제수단</label><select id="exMethod" class="input"><option>카드</option><option>현금</option><option>계좌이체</option><option>기타</option></select></div><div><label>날짜</label><input id="exDate" class="input" type="date"></div><div class="full"><label>메모</label><input id="exMemo" class="input"></div><div class="full"><button class="primary" style="width:100%" onclick="saveExpense()">저장</button></div></div></div></div>
+
+<div id="planModal" class="modal" onclick="bgClose(event,'planModal')"><div class="sheet"><div class="row"><h2>계획 항목</h2><button onclick="closeM('planModal')">닫기</button></div><input id="planId" type="hidden"><div class="form"><div><label>이름</label><input id="pName" class="input"></div><div><label>월 금액</label><input id="pAmount" class="input" type="number"></div><div><label>계좌</label><input id="pAccount" class="input"></div><div><label>분류</label><select id="pType" class="input"><option>투자</option><option>저축</option><option>비상금</option><option>연금</option></select></div><div class="full"><label>역할/메모</label><input id="pRole" class="input"></div><div class="full"><label><input id="pFuture" type="checkbox"> 앞으로 새로 생기는 달에도 적용</label></div><div class="full"><button class="primary" style="width:100%" onclick="savePlan()">저장</button></div></div></div></div>
+
+<div id="assetModal" class="modal" onclick="bgClose(event,'assetModal')"><div class="sheet"><div class="row"><h2>자산 입력</h2><button onclick="closeM('assetModal')">닫기</button></div><div class="form"><div><label>자산명</label><input id="aName" class="input"></div><div><label>현재 금액</label><input id="aAmount" class="input" type="number"></div><div class="full"><button class="primary" style="width:100%" onclick="saveAsset()">저장</button></div></div></div></div>
+
+<div id="holdingModal" class="modal" onclick="bgClose(event,'holdingModal')"><div class="sheet"><div class="row"><h2>투자 보유자산</h2><button onclick="closeM('holdingModal')">닫기</button></div><input id="hId" type="hidden"><div class="form"><div><label>종목명</label><input id="hName" class="input"></div><div><label>수량</label><input id="hQty" class="input" type="number" step="0.000001"></div><div><label>평균 매수가</label><input id="hAvg" class="input" type="number" step="0.01"></div><div><label>현재가</label><input id="hCurrent" class="input" type="number" step="0.01"></div><div><label>통화</label><select id="hCurrency" class="input"><option>KRW</option><option>USD</option></select></div><div><label>USD 환율</label><input id="hFx" class="input" type="number" value="1350"></div><div class="full"><button class="primary" style="width:100%" onclick="saveHolding()">저장</button></div></div></div></div>
+
+<div id="incomeModal" class="modal" onclick="bgClose(event,'incomeModal')"><div class="sheet"><div class="row"><h2>추가수입</h2><button onclick="closeM('incomeModal')">닫기</button></div><div class="form"><div><label>항목</label><input id="iName" class="input"></div><div><label>금액</label><input id="iAmount" class="input" type="number"></div><div><label>날짜</label><input id="iDate" class="input" type="date"></div><div><label>메모</label><input id="iMemo" class="input"></div><div class="full"><button class="primary" style="width:100%" onclick="saveIncome()">저장</button></div></div></div></div>
+
+<div id="monthModal" class="modal" onclick="bgClose(event,'monthModal')"><div class="sheet"><div class="row"><h2>이달 설정</h2><button onclick="closeM('monthModal')">닫기</button></div><div class="form"><div><label>실제 월급</label><input id="mSalary" class="input" type="number"></div><div><label>생활비 예산</label><input id="mBudget" class="input" type="number"></div><div class="full"><button class="primary" style="width:100%" onclick="saveMonth()">저장</button></div></div></div></div>
+
+<div id="catsModal" class="modal" onclick="bgClose(event,'catsModal')"><div class="sheet"><div class="row"><h2>카테고리 예산</h2><button onclick="closeM('catsModal')">닫기</button></div><div id="catEdit" class="list"></div><button onclick="addCat()">+ 카테고리</button><button class="primary" onclick="saveCats()">저장</button></div></div>
+
+<script>
+const KEY='asset_manager_v3';
+const fmt=n=>'₩'+Math.round(Number(n||0)).toLocaleString('ko-KR');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const basePlan=[
+{id:'youth',name:'청년미래적금',amount:500000,account:'적금',type:'저축',role:'안정적인 목돈'},
+{id:'qqqm',name:'QQQM',amount:500000,account:'해외주식계좌',type:'투자',role:'나스닥100 성장'},
+{id:'sp500',name:'TIGER 미국S&P500',amount:500000,account:'ISA',type:'투자',role:'미국 대형주 핵심'},
+{id:'cma',name:'CMA',amount:300000,account:'CMA',type:'비상금',role:'비상금'},
+{id:'pension',name:'연금저축',amount:200000,account:'연금저축',type:'연금',role:'세액공제·장기투자'},
+{id:'isaextra',name:'ISA 추가 투자',amount:400000,account:'ISA',type:'투자',role:'추가 분산투자'},
+{id:'theme',name:'테마 ETF',amount:100000,account:'투자계좌',type:'투자',role:'소액 테마 투자'}];
+const baseCats=[{name:'식비',budget:300000},{name:'교통',budget:100000},{name:'통신',budget:80000},{name:'쇼핑',budget:150000},{name:'취미·문화',budget:120000},{name:'약속·외식',budget:180000},{name:'구독',budget:70000},{name:'기타',budget:100000}];
+const defaults={settings:{salaryRef:3600000,living:1100000,cmaGoal:5000000},defaultPlan:basePlan,defaultCats:baseCats,months:{},assets:{CMA:0},holdings:[]};
+let data=load(), sel=new Date().toISOString().slice(0,7);
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||clone(defaults)}catch(e){return clone(defaults)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function makeMonth(){return{salary:null,living:data.settings.living,plan:clone(data.defaultPlan),cats:clone(data.defaultCats),expenses:[],extraIncome:[],checks:{},alloc:{carry:0,cma:0,invest:0,other:0},note:''}}
+function M(){return data.months[sel]||(data.months[sel]=makeMonth())}
+function expenses(){return M().expenses||[]} function spent(){return expenses().reduce((s,e)=>s+Number(e.amount),0)}
+function planTotal(){return M().plan.reduce((s,p)=>s+Number(p.amount),0)} function totalIncome(){return Number(M().salary||0)+(M().extraIncome||[]).reduce((s,i)=>s+Number(i.amount),0)}
+function remain(){return Number(M().living)-spent()}
+function holdingValue(){return data.holdings.reduce((s,h)=>s+Number(h.qty)*Number(h.current)*(h.currency==='USD'?Number(h.fx||0):1),0)}
+function holdingCost(){return data.holdings.reduce((s,h)=>s+Number(h.qty)*Number(h.avg)*(h.currency==='USD'?Number(h.fx||0):1),0)}
+function totalAssets(){return Object.values(data.assets).reduce((s,v)=>s+Number(v),0)+holdingValue()}
+function isNow(){return sel===new Date().toISOString().slice(0,7)}
+function daily(){if(!isNow())return Math.max(0,remain());let d=new Date(),days=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;return Math.max(0,remain()/days)}
+function esc(s=''){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function showM(id){document.getElementById(id).classList.add('on')} function closeM(id){document.getElementById(id).classList.remove('on')} function bgClose(e,id){if(e.target.id===id)closeM(id)}
+function showTab(id,btn){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.tabbtn').forEach(x=>x.classList.remove('on'));if(btn)btn.classList.add('on');if(id==='review')setTimeout(drawChart,30)}
+function shiftMonth(n){let[y,m]=sel.split('-').map(Number),d=new Date(y,m-1+n,1);sel=d.toISOString().slice(0,7);render()} function goNow(){sel=new Date().toISOString().slice(0,7);render()}
+function render(){
+ let[y,m]=sel.split('-');monthLabel.textContent=`${y}년 ${Number(m)}월`;
+ let inc=totalIncome(),pt=planTotal(),sp=spent(),lp=Number(M().living),ratio=inc?pt/inc*100:0;
+ incomeKpi.textContent=fmt(inc);salaryState.textContent=M().salary==null?'월급을 아직 입력하지 않았어요.':`월급 ${fmt(M().salary)}${M().extraIncome.length?' + 추가수입':''}`;
+ planKpi.textContent=fmt(pt);planBar.style.width=Math.min(100,ratio)+'%';spentKpi.textContent=fmt(sp);remainText.textContent=fmt(remain())+' 남음';spentPct.textContent=Math.round(sp/Math.max(1,lp)*100)+'%';spentBar.style.width=Math.min(100,sp/Math.max(1,lp)*100)+'%';
+ assetKpi.textContent=fmt(totalAssets());dailyKpi.textContent=fmt(daily());
+ let done=M().plan.filter(p=>M().checks[p.id]).length;doneKpi.textContent=Math.round(done/Math.max(1,M().plan.length)*100)+'%';
+ incomeWarning.innerHTML=M().salary==null?'<div class="notice">이번 달 실제 월급을 입력하면 생활비와 투자계획이 수입 범위 안에 있는지 확인해줘요.</div>':(pt+lp>inc?`<div class="notice">생활비 + 자산형성 계획이 총수입보다 ${fmt(pt+lp-inc)} 많아요.</div>`:'');
+ let c=Number(data.assets.CMA||0),g=Number(data.settings.cmaGoal);cmaNow.textContent=fmt(c);cmaGoal.textContent='목표 '+fmt(g);cmaBar.style.width=Math.min(100,c/g*100)+'%';cmaHint.textContent=c>=g?'1차 비상금 목표 달성! CMA 납입액 일부를 투자로 전환할지 검토할 수 있어요.':`목표까지 ${fmt(g-c)} 남았어요.`;
+ renderChecks();renderBudget();renderPlan();renderAssets();renderIncome();renderReview();renderSettings();save()
+}
+function renderChecks(){checks.innerHTML=[{id:'living',name:'생활비 확보',amount:M().living,role:'생활비'},...M().plan].map(x=>`<div class="item row"><label style="display:flex;gap:9px;align-items:center;color:var(--text);margin:0"><input type="checkbox" ${M().checks[x.id]?'checked':''} onchange="M().checks['${x.id}']=this.checked;render()"><span><b>${esc(x.name)}</b><div class="muted">${esc(x.role||'')}</div></span></label><span class="money">${fmt(x.amount)}</span></div>`).join('')}
+function resetChecks(){M().checks={};render()}
+function renderBudget(){budgetKpi.textContent=fmt(M().living);budgetRemain.textContent=fmt(remain());chips.innerHTML=M().cats.slice(0,7).map(c=>`<button class="chip" onclick="openExpense('${esc(c.name)}')">${esc(c.name)}</button>`).join('');
+ catList.innerHTML=M().cats.map(c=>{let u=expenses().filter(e=>e.cat===c.name).reduce((s,e)=>s+Number(e.amount),0),p=c.budget?Math.min(100,u/c.budget*100):0;return`<div class="item"><div class="row"><b>${esc(c.name)}</b><span>${fmt(u)} / ${fmt(c.budget)}</span></div><div class="progress"><span style="width:${p}%"></span></div></div>`}).join('');
+ expenseList.innerHTML=expenses().length?expenses().slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="item row"><div><b>${esc(e.memo||e.cat)}</b><div class="muted">${esc(e.cat)} · ${esc(e.method)} · ${e.date}</div></div><div><span class="money">${fmt(e.amount)}</span> <button class="small danger" onclick="M().expenses=M().expenses.filter(x=>x.id!=='${e.id}');render()">삭제</button></div></div>`).join(''):'<div class="empty">지출 기록이 없어요.</div>'}
+function openExpense(cat=''){exCat.innerHTML=M().cats.map(c=>`<option ${c.name===cat?'selected':''}>${esc(c.name)}</option>`).join('');exAmount.value='';exMemo.value='';exDate.value=sel+'-01';showM('expenseModal')}
+function saveExpense(){if(!Number(exAmount.value)){alert('금액을 입력해주세요.');return}M().expenses.push({id:uid(),amount:Number(exAmount.value),cat:exCat.value,method:exMethod.value,date:exDate.value,memo:exMemo.value.trim()});closeM('expenseModal');render()}
+function openCats(){catEdit.innerHTML=M().cats.map(c=>`<div class="item form"><div><label>이름</label><input class="input cn" value="${esc(c.name)}"></div><div><label>예산</label><input class="input cb" type="number" value="${c.budget}"></div></div>`).join('');showM('catsModal')}
+function addCat(){M().cats.push({name:'새 카테고리',budget:0});openCats()} function saveCats(){let n=[...document.querySelectorAll('.cn')],b=[...document.querySelectorAll('.cb')];M().cats=n.map((x,i)=>({name:x.value.trim()||'기타',budget:Number(b[i].value||0)}));closeM('catsModal');render()}
+function renderPlan(){planTotalEl=document.getElementById('planTotal');planTotalEl.textContent=fmt(planTotal());planWarn.innerHTML=M().salary!=null&&planTotal()+Number(M().living)>totalIncome()?`<div class="notice">현재 계획이 수입을 초과해요. 투자액이나 생활비를 조정해보세요.</div>`:'';
+ planList.innerHTML=M().plan.map(p=>`<div class="item row"><div><b>${esc(p.name)}</b> <span class="badge">${esc(p.type)}</span><div class="muted">${esc(p.account)} · ${esc(p.role)}</div></div><div style="text-align:right"><div class="money">${fmt(p.amount)}/월</div><button class="small" onclick="editPlan('${p.id}')">수정</button> <button class="small danger" onclick="M().plan=M().plan.filter(x=>x.id!=='${p.id}');render()">삭제</button></div></div>`).join('')}
+function openPlan(){planId.value='';pName.value='';pAmount.value='';pAccount.value='';pRole.value='';pType.value='투자';pFuture.checked=false;showM('planModal')}
+function editPlan(id){let p=M().plan.find(x=>x.id===id);planId.value=p.id;pName.value=p.name;pAmount.value=p.amount;pAccount.value=p.account;pRole.value=p.role;pType.value=p.type;pFuture.checked=false;showM('planModal')}
+function savePlan(){let id=planId.value,p={id:id||uid(),name:pName.value.trim(),amount:Number(pAmount.value||0),account:pAccount.value.trim(),role:pRole.value.trim(),type:pType.value};if(!p.name){alert('이름을 입력해주세요.');return}M().plan=id?M().plan.map(x=>x.id===id?p:x):[...M().plan,p];if(pFuture.checked){let i=data.defaultPlan.findIndex(x=>x.id===p.id);if(i>=0)data.defaultPlan[i]=clone(p);else data.defaultPlan.push(clone(p))}closeM('planModal');render()}
+function renderAssets(){let prof=holdingValue()-holdingCost();assetTotal.textContent=fmt(totalAssets());profitKpi.textContent=(prof>=0?'+':'')+fmt(prof);profitKpi.className=''+(prof>0?'positive':prof<0?'negative':'');
+ holdingList.innerHTML=data.holdings.length?data.holdings.map(h=>{let fx=h.currency==='USD'?Number(h.fx):1,v=Number(h.qty)*Number(h.current)*fx,c=Number(h.qty)*Number(h.avg)*fx,p=v-c;return`<div class="item row"><div><b>${esc(h.name)}</b><div class="muted">${h.qty}주 · ${h.currency}</div></div><div style="text-align:right"><div class="money">${fmt(v)}</div><div class="${p>=0?'positive':'negative'}">${p>=0?'+':''}${fmt(p)}</div><button class="small" onclick="editHolding('${h.id}')">수정</button> <button class="small danger" onclick="data.holdings=data.holdings.filter(x=>x.id!=='${h.id}');render()">삭제</button></div></div>`}).join(''):'<div class="empty">보유 투자자산을 추가해보세요.</div>';
+ assetList.innerHTML=Object.entries(data.assets).map(([k,v])=>`<div class="item row"><b>${esc(k)}</b><div><span class="money">${fmt(v)}</span> <button class="small" onclick="openAsset('${esc(k)}')">수정</button></div></div>`).join('')}
+function openAsset(n=''){aName.value=n;aAmount.value=n?data.assets[n]||0:'';showM('assetModal')} function saveAsset(){if(!aName.value.trim())return;data.assets[aName.value.trim()]=Number(aAmount.value||0);closeM('assetModal');render()}
+function openHolding(){hId.value='';hName.value='';hQty.value='';hAvg.value='';hCurrent.value='';hCurrency.value='KRW';hFx.value=1350;showM('holdingModal')}
+function editHolding(id){let h=data.holdings.find(x=>x.id===id);hId.value=h.id;hName.value=h.name;hQty.value=h.qty;hAvg.value=h.avg;hCurrent.value=h.current;hCurrency.value=h.currency;hFx.value=h.fx;showM('holdingModal')}
+function saveHolding(){let h={id:hId.value||uid(),name:hName.value.trim(),qty:Number(hQty.value),avg:Number(hAvg.value),current:Number(hCurrent.value),currency:hCurrency.value,fx:Number(hFx.value||1)};if(!h.name)return;data.holdings=hId.value?data.holdings.map(x=>x.id===h.id?h:x):[...data.holdings,h];closeM('holdingModal');render()}
+function openSalary(){salaryInput.value=M().salary==null?'':M().salary;salaryRef.textContent='참고 금액 '+fmt(data.settings.salaryRef)+' · 실제 입금액 그대로 입력하면 돼요.';showM('salaryModal')}
+function saveSalary(){if(salaryInput.value===''){alert('월급을 입력해주세요.');return}M().salary=Number(salaryInput.value);closeM('salaryModal');render()}
+function renderIncome(){incomeTotal.textContent=fmt(totalIncome());let salary=M().salary==null?`<div class="item row"><div><b>월급</b><div class="muted">아직 입력하지 않음</div></div><button class="primary small" onclick="openSalary()">입력</button></div>`:`<div class="item row"><div><b>월급</b><div class="muted">${sel} 실제 입금액</div></div><div><span class="money">${fmt(M().salary)}</span> <button class="small" onclick="openSalary()">수정</button></div></div>`;let extras=M().extraIncome.map(i=>`<div class="item row"><div><b>${esc(i.name)}</b><div class="muted">${i.date} · ${esc(i.memo||'')}</div></div><div><span class="money">${fmt(i.amount)}</span> <button class="small danger" onclick="M().extraIncome=M().extraIncome.filter(x=>x.id!=='${i.id}');render()">삭제</button></div></div>`).join('');incomeList.innerHTML=salary+extras}
+function openExtraIncome(){iName.value='';iAmount.value='';iMemo.value='';iDate.value=sel+'-01';showM('incomeModal')} function saveIncome(){if(!iName.value.trim()||!Number(iAmount.value))return;M().extraIncome.push({id:uid(),name:iName.value.trim(),amount:Number(iAmount.value),date:iDate.value,memo:iMemo.value.trim()});closeM('incomeModal');render()}
+function openMonth(){mSalary.value=M().salary==null?'':M().salary;mBudget.value=M().living;showM('monthModal')} function saveMonth(){M().salary=mSalary.value===''?null:Number(mSalary.value);M().living=Number(mBudget.value||0);closeM('monthModal');render()}
+function renderReview(){revBudget.textContent=fmt(M().living);revSpent.textContent=fmt(spent());revRemain.textContent=fmt(remain());carry.value=M().alloc.carry||'';toCma.value=M().alloc.cma||'';toInvest.value=M().alloc.invest||'';toOther.value=M().alloc.other||'';note.value=M().note||'';let a=Object.values(M().alloc).reduce((s,v)=>s+Number(v||0),0),d=remain()-a;allocHint.textContent=d===0?'남은 생활비와 배분 금액이 정확히 맞아요.':d>0?fmt(d)+'가 아직 배분되지 않았어요.':'배분액이 '+fmt(-d)+' 많아요.';drawChart()}
+function saveAlloc(){M().alloc={carry:Number(carry.value||0),cma:Number(toCma.value||0),invest:Number(toInvest.value||0),other:Number(toOther.value||0)};save();renderReview()} function saveNote(){M().note=note.value;save()}
+function drawChart(){let c=chart,ctx=c.getContext('2d'),W=c.width,H=c.height;ctx.clearRect(0,0,W,H);let sums=M().cats.map(x=>({n:x.name,a:expenses().filter(e=>e.cat===x.name).reduce((s,e)=>s+Number(e.amount),0)})).filter(x=>x.a>0);if(!sums.length){ctx.fillStyle='#6b7280';ctx.font='16px sans-serif';ctx.fillText('표시할 지출이 없어요.',20,45);return}let mx=Math.max(...sums.map(x=>x.a)),left=110; sums.forEach((x,i)=>{let y=15+i*30;ctx.fillStyle='#111827';ctx.fillRect(left,y,(W-left-90)*x.a/mx,20);ctx.fillStyle='#374151';ctx.font='13px sans-serif';ctx.fillText(x.n,8,y+15);ctx.fillText((x.a/10000).toFixed(1)+'만',W-70,y+15)})}
+function renderSettings(){refSalary.value=data.settings.salaryRef;defBudget.value=data.settings.living;defCma.value=data.settings.cmaGoal}
+function saveSettings(){data.settings.salaryRef=Number(refSalary.value||0);data.settings.living=Number(defBudget.value||0);data.settings.cmaGoal=Number(defCma.value||0);render();alert('저장했어요.')}
+function exportData(){let b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='asset-manager-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
+function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(confirm('현재 데이터를 백업 내용으로 바꿀까요?')){data=d;render()}}catch{alert('올바른 백업 파일이 아니에요.')}};r.readAsText(f)}
+function resetAll(){if(confirm('모든 데이터를 삭제할까요?')){localStorage.removeItem(KEY);data=clone(defaults);sel=new Date().toISOString().slice(0,7);render()}}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
+</script>
+</body></html>
